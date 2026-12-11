@@ -1,6 +1,7 @@
 # Caretta Navigation Optimizer (CNO)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25089220.svg)](https://doi.org/10.5281/zenodo.25089220)
 
 The Caretta Navigation Optimizer (CNO) is a nature-inspired metaheuristic algorithm for global optimization. It
 minimizes a function of continuous variables within bounds and has no parameter to tune: you give the function, the
@@ -63,8 +64,7 @@ and was close to SHADE and CMA-ES; L-SHADE was stronger.
 
 The paper describing CNO is under review. Until it appears, please cite this software (see `CITATION.cff`):
 
-B. Türkoğlu, Caretta Navigation Optimizer (CNO), version 1.0.0, 2026.
-https://github.com/bturkoglu/caretta-navigation-optimizer
+B. Türkoğlu, Caretta Navigation Optimizer (CNO), Zenodo, 2026. https://doi.org/10.5281/zenodo.25089220
 
 ## License
 
