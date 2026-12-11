@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Caretta Navigation Optimizer (CNO)"
+version: 1.0.0
+date-released: 2026-12-11
+license: MIT
+abstract: >-
+  The Caretta Navigation Optimizer (CNO) is a nature-inspired metaheuristic algorithm for global optimization of
+  continuous functions within bounds, in MATLAB and Python. Inspired by the magnetic map, the magnetic compass and the
+  ocean currents of loggerhead sea turtles, it pulls each solution toward one of the best solutions, projects this pull
+  onto difference vectors of the population and adds the weighted mean of the latest successful steps. It has no
+  parameter to tune.
+keywords:
+  - metaheuristic
+  - nature-inspired algorithm
+  - swarm intelligence
+  - global optimization
+  - black-box optimization
+  - evolutionary computation
+  - engineering design optimization
+  - CEC benchmark
+  - MATLAB
+  - Python
+authors:
+  - family-names: "Türkoğlu"
+    given-names: "Bahaeddin"
+    orcid: "https://orcid.org/0000-0003-0255-8422"
+    affiliation: "Ankara University"
+repository-code: "https://github.com/bturkoglu/caretta-navigation-optimizer"
