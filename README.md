@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25089220-blue.svg)](https://doi.org/10.5281/zenodo.25089220)
 [![View on File Exchange](https://www.mathworks.com/matlabcentral/images/matlab-file-exchange.svg)](https://www.mathworks.com/matlabcentral/fileexchange/185449-caretta-navigation-optimizer-cno)
+[![Open in MATLAB Online](https://www.mathworks.com/images/responsive/global/open-in-matlab-online.svg)](https://matlab.mathworks.com/open/github/v1?repo=bturkoglu/caretta-navigation-optimizer&file=CNO%20for%2023%20functions/main.m)
 
 The Caretta Navigation Optimizer (CNO) is a nature-inspired metaheuristic algorithm for global optimization. It
 minimizes a function of continuous variables within bounds and has no parameter to tune. The code is in MATLAB and
@@ -26,6 +27,9 @@ Python and is called like the codes of GWO, WOA and similar algorithms.
 ## MATLAB
 
 No toolbox is needed.
+
+The **Open in MATLAB Online** button above opens `CNO for 23 functions/main.m` in the browser, without installing
+MATLAB; a free MathWorks account is enough.
 
 ```matlab
 [Best_score,Best_pos,Convergence_curve]=CNO(SearchAgents_no,Max_iter,lb,ub,dim,fobj)
@@ -148,6 +152,8 @@ MIT, see [LICENSE](LICENSE). `Get_Functions_details.m`, `func_plot.m` and `initi
 与 GWO 相同，CNO 共评价目标函数 `SearchAgents_no*Max_iter` 次。`SearchAgents_no` 是初始种群规模，运行中逐步减少到 4 个解
 （与 L-SHADE 相同）；取 `SearchAgents_no = 10*dim` 即为论文中的算法。`CNO.m` 可以直接放进 GWO、WOA、HHO 的代码文件夹，
 用同样的方式调用。
+
+点击页面顶部的 **Open in MATLAB Online** 按钮，无需安装 MATLAB，即可在浏览器中打开 `CNO for 23 functions/main.m`（免费的 MathWorks 账户即可）。
 
 **Python 调用（需要 NumPy）：**
 
