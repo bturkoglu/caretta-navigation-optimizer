@@ -1,17 +1,67 @@
-function [bestX, bestF, history] = CNO(fobj, lb, ub, maxEvals)
-% CNO  Caretta Navigation Optimizer: minimises a function over a box. No parameter to tune.
+%___________________________________________________________________________%
+%  Caretta Navigation Optimizer (CNO) source codes version 2.0.0            %
+%                                                                           %
+%  Developed in MATLAB R2026b; no toolbox is needed                         %
+%                                                                           %
+%  Author and programmer: Bahaeddin Turkoglu                                %
+%                                                                           %
+%       Homepage: github.com/bturkoglu/caretta-navigation-optimizer         %
+%       Software DOI: 10.5281/zenodo.25089220                               %
+%                                                                           %
+%   Paper: under review; it will be cited here when it is published.        %
+%          Until then, please cite the software DOI above.                  %
+%___________________________________________________________________________%
+
+% How to use CNO
+%   fobj             handle of the function to minimise: it takes a row vector of dim numbers, returns one number
+%   dim              number of variables
+%   lb, ub           lower and upper bounds: two single numbers (the same for every variable) or two vectors of
+%                    length dim
+%   SearchAgents_no  number of search agents, and Max_iter number of iterations, as in the codes of GWO, WOA and
+%                    similar algorithms
 %
-%   [bestX, bestF, history] = CNO(fobj, lb, ub, maxEvals)
+%   [Best_score,Best_pos,Convergence_curve]=CNO(SearchAgents_no,Max_iter,lb,ub,dim,fobj)
 %
-%   fobj      function handle; takes a 1-by-D row vector, returns one number
-%   lb, ub    lower and upper bounds of the D variables (vectors of length D)
-%   maxEvals  number of evaluations of fobj (the budget)
-%   bestX     best point found (1-by-D), bestF its value
-%   history   one row per generation: [evaluations used, best value so far]
+% CNO evaluates fobj SearchAgents_no*Max_iter times, as many times as GWO does with the same two numbers.
+% SearchAgents_no is its first population, which shrinks to 4 points during the run (as in L-SHADE). With
+% SearchAgents_no = 10*dim it is exactly the algorithm of the paper, which has no parameter to tune.
+% Convergence_curve(t) is the best value found in the first t*SearchAgents_no evaluations.
 %
-%   Example (Rosenbrock's function, 10 variables):
-%       f = @(x) sum(100*(x(2:end) - x(1:end-1).^2).^2 + (1 - x(1:end-1)).^2);
-%       [x, fx] = CNO(f, -30*ones(1,10), 30*ones(1,10), 100000);
+% The call of version 1 still works and gives the same runs: [bestX,bestF,history]=CNO(fobj,lb,ub,maxEvals)
+
+function [Best_score,Best_pos,Convergence_curve]=CNO(SearchAgents_no,Max_iter,lb,ub,dim,fobj)
+
+if isa(SearchAgents_no, 'function_handle')         % call of version 1: CNO(fobj, lb, ub, maxEvals)
+    [Best_score, Best_pos, Convergence_curve] = cno_paper(SearchAgents_no, Max_iter, lb, ub);   % = bestX, bestF, history
+    return
+end
+
+if isscalar(lb), lb = lb * ones(1, dim); end
+if isscalar(ub), ub = ub * ones(1, dim); end
+if numel(lb) ~= dim || numel(ub) ~= dim
+    error('CNO:bounds', 'lb and ub must be single numbers or vectors of length dim.');
+end
+lb = lb(:)'; ub = ub(:)';
+Convergence_curve = zeros(1, Max_iter);
+nEvals = 0; bestSoFar = inf;
+[Best_pos, Best_score] = cno_paper(@countedFobj, lb, ub, SearchAgents_no * Max_iter, SearchAgents_no);
+
+    function o = countedFobj(x)                    % one evaluation of fobj; records the convergence curve
+        o = fobj(x);
+        nEvals = nEvals + 1;
+        if o < bestSoFar, bestSoFar = o; end
+        if mod(nEvals, SearchAgents_no) == 0
+            Convergence_curve(nEvals / SearchAgents_no) = bestSoFar;
+        end
+    end
+end
+
+
+function [bestX, bestF, history] = cno_paper(fobj, lb, ub, maxEvals, N0)
+% The algorithm of the paper. Its code lines are those of CNO.m version 1.0 (Zenodo 10.5281/zenodo.25089220),
+% where it was called as [bestX, bestF, history] = CNO(fobj, lb, ub, maxEvals): it minimises fobj over the box
+% [lb, ub] with maxEvals evaluations. One line changed: the first population N0 can be given (SearchAgents_no);
+% without it, N0 = 10 D as in the paper.
 %
 %   One move of a point x:
 %     map      g = a random point among the best 10 % of the population          (where to go)
@@ -39,7 +89,8 @@ N0_PER_D = 10;    % first population: 10 points per variable
 N_MIN = 4;        % last population
 
 lb = lb(:)'; ub = ub(:)'; D = numel(lb);
-N0 = max(N_MIN, N0_PER_D * D); N = N0;
+if nargin < 5, N0 = N0_PER_D * D; end       % first population: SearchAgents_no in the GWO-style call
+N0 = max(N_MIN, round(N0)); N = N0;
 P = repmat(lb, N, 1) + rand(N, D) .* repmat(ub - lb, N, 1);
 fit = inf(N, 1); evals = 0; bestF = inf; bestX = P(1, :); history = zeros(0, 2);
 for i = 1:N

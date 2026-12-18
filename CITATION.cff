@@ -2,9 +2,9 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "Caretta Navigation Optimizer (CNO)"
-version: 1.0.2
+version: 2.0.0
+date-released: 2026-12-18
 doi: 10.5281/zenodo.25089220
-date-released: 2026-12-11
 license: MIT
 abstract: >-
   The Caretta Navigation Optimizer (CNO) is a nature-inspired metaheuristic algorithm for global optimization of

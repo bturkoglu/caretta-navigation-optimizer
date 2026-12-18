@@ -1,6 +1,7 @@
 """Caretta Navigation Optimizer (CNO) — reference implementation in one file.
 
-    x_best, f_best, history = cno(f, lb, ub, max_evals, seed=None)
+    Best_score, Best_pos, Convergence_curve = CNO(SearchAgents_no, Max_iter, lb, ub, dim, fobj)   (GWO-style call)
+    x_best, f_best, history = cno(f, lb, ub, max_evals, seed=None)                                (call of version 1)
 
 minimises f over the box lb <= x <= ub with max_evals evaluations of f. There is no parameter to tune.
 
@@ -40,13 +41,13 @@ def _basis(V):
     return Q[:, np.abs(np.diag(R)) > TOL * max(1.0, np.abs(R).max())]
 
 
-def cno(f, lb, ub, max_evals, seed=None, rng=None, aux=None, current=True, cue=True):
+def cno(f, lb, ub, max_evals, seed=None, rng=None, aux=None, current=True, cue=True, n0=None):
     if rng is None:
         rng = np.random.default_rng(seed)
         if aux is None: aux = np.random.default_rng(None if seed is None else [seed, 7])
     if aux is None: aux = np.random.default_rng(0)
     lb, ub = np.asarray(lb, dtype=float), np.asarray(ub, dtype=float)
-    D = len(lb); N0 = max(N_MIN, int(round(N0_PER_D * D))); N = N0
+    D = len(lb); N0 = max(N_MIN, int(round(N0_PER_D * D if n0 is None else n0))); N = N0   # n0: first population
     evals = 0; best = [np.inf, None]; history = []
 
     def value(x):                                  # one evaluation; keeps the best point; stops at the budget
@@ -118,6 +119,34 @@ def cno(f, lb, ub, max_evals, seed=None, rng=None, aux=None, current=True, cue=T
         history.append((evals, best[0]))
     return best[1], best[0], history
 
+
+
+def CNO(SearchAgents_no, Max_iter, lb, ub, dim, fobj, seed=None):
+    """GWO-style call, as in the codes of GWO, WOA and similar algorithms:
+
+        Best_score, Best_pos, Convergence_curve = CNO(SearchAgents_no, Max_iter, lb, ub, dim, fobj)
+
+    fobj takes a NumPy array of dim numbers and returns one number to minimise; lb and ub are single numbers (the same
+    for every variable) or sequences of length dim; seed fixes the random numbers.
+    CNO evaluates fobj SearchAgents_no * Max_iter times, as many times as GWO does with the same two numbers.
+    SearchAgents_no is its first population, which shrinks to 4 points during the run (as in L-SHADE). With
+    SearchAgents_no = 10 * dim it is exactly the algorithm of the paper, which has no parameter to tune.
+    Convergence_curve[t - 1] is the best value found in the first t * SearchAgents_no evaluations.
+    The run is the run of cno(fobj, lb, ub, SearchAgents_no * Max_iter, seed=seed, n0=SearchAgents_no) above."""
+    lb = np.full(dim, lb, dtype=float) if np.ndim(lb) == 0 else np.asarray(lb, dtype=float)
+    ub = np.full(dim, ub, dtype=float) if np.ndim(ub) == 0 else np.asarray(ub, dtype=float)
+    if lb.shape != (dim,) or ub.shape != (dim,):
+        raise ValueError("lb and ub must be single numbers or sequences of length dim")
+    curve = np.full(Max_iter, np.inf); state = {"n": 0, "best": np.inf}
+
+    def counted(x):                                # one evaluation of fobj; records the convergence curve
+        v = float(fobj(x)); state["n"] += 1
+        if v < state["best"]: state["best"] = v
+        if state["n"] % SearchAgents_no == 0: curve[state["n"] // SearchAgents_no - 1] = state["best"]
+        return v
+
+    best_pos, best_score, _ = cno(counted, lb, ub, SearchAgents_no * Max_iter, seed=seed, n0=SearchAgents_no)
+    return best_score, best_pos, curve
 
 if __name__ == "__main__":
     # example: Rosenbrock's function with 10 variables
