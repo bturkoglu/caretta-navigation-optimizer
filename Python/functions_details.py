@@ -1,6 +1,4 @@
-"""The 23 classical test functions F1-F23 of the GWO paper, with the bounds and the numbers of variables of
-Get_Functions_details.m in the GWO code of S. Mirjalili (the MATLAB folder "CNO for 23 functions" uses that file).
-Checked value by value against it (tests/test_cno.py).
+"""The 23 test functions F1 to F23, with the bounds and numbers of variables of Get_Functions_details.m:
 
     lb, ub, dim, fobj = get_functions_details('F10')
 """
@@ -17,7 +15,7 @@ def F3(x): return float(np.sum(np.cumsum(x) ** 2))
 def F4(x): return float(np.max(np.abs(x)))
 def F5(x): return float(np.sum(100 * (x[1:] - x[:-1] ** 2) ** 2 + (x[:-1] - 1) ** 2))
 def F6(x): return float(np.sum(np.abs(x + 0.5) ** 2))
-def F7(x): return float(np.sum(np.arange(1, len(x) + 1) * x ** 4) + np.random.random())   # with noise, as in GWO
+def F7(x): return float(np.sum(np.arange(1, len(x) + 1) * x ** 4) + np.random.random())   # with random noise
 def F8(x): return float(np.sum(-x * np.sin(np.sqrt(np.abs(x)))))
 def F9(x): return float(np.sum(x ** 2 - 10 * np.cos(2 * np.pi * x)) + 10 * len(x))
 

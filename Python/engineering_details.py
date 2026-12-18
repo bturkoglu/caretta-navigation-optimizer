@@ -1,26 +1,19 @@
-"""Six constrained engineering design problems, as in the experiments of CNO, for the GWO-style call:
+"""Six engineering design problems with constraints:
 
     lb, ub, dim, fobj, details, best_known = get_engineering_details(name)
 
-name is one of 'welded_beam', 'pressure_vessel', 'spring', 'speed_reducer', 'three_bar_truss', 'cantilever_beam'.
-fobj(x) is the value to minimise. It writes Deb's feasibility rule as one number:
-    F(x) = f(x)                       if x lies within the variable ranges and every g_i(x) <= 0 (no tolerance),
-    F(x) = U + sum_i max(0, g_i(x))   otherwise,
-where f is the cost, g_i <= 0 are the constraints and U is a constant above every cost within the ranges. So a feasible
-design always beats an infeasible one, feasible designs are compared by their cost and infeasible ones by their total
-violation. A point outside the ranges is infeasible: g is taken at the point moved back into the ranges, and the distance
-outside the ranges is added to the violation.
-details(x) returns (F, f, g, design, feasible); design is the point that is evaluated (in the pressure vessel the two
-thicknesses are rounded to multiples of 0.0625 inch). best_known is the best cost known for the problem; BEST gives the
-design and a source. The MATLAB file Get_Engineering_details.m has the same formulas."""
+name: 'welded_beam', 'pressure_vessel', 'spring', 'speed_reducer', 'three_bar_truss' or 'cantilever_beam'.
+fobj(x) is the cost f(x) when x meets every constraint g(x) <= 0 and lies within the bounds. Otherwise it is U plus the
+total violation, where U is larger than any cost, so a feasible design always beats an infeasible one (Deb's rule).
+details(x) returns (F, f, g, design, feasible); best_known is the best cost known for the problem.
+"""
 import numpy as np
 
-VMAX = 1e12                                    # cap of the violation (a formula can divide by zero at the edge of a range)
-STEP = 0.0625                                  # pressure vessel: available plate thickness (inch)
+VMAX = 1e12      # upper limit of the violation
+STEP = 0.0625    # pressure vessel: plate thicknesses are multiples of 0.0625 inch
 
 
-# Welded beam. x = [h, l, t, b] (inch). Coello Coello (2000), Computers in Industry 41, 113-127; the same problem as in the
-# GWO paper (Mirjalili et al. 2014). J uses l^2/12 and the deflection is 4 P L^3 / (E t^3 b), as in Coello Coello (2000).
+# Welded beam, x = [h, l, t, b] (inch); Coello Coello (2000), Computers in Industry 41, 113-127
 def _welded(x):
     h, l, t, b = x
     P, L, E, G = 6000.0, 14.0, 30e6, 12e6
@@ -39,8 +32,8 @@ def _welded(x):
     return f, g
 
 
-# Pressure vessel. x = [Ts, Th, R, L] (inch). Kannan & Kramer (1994), J. Mech. Des. 116, 405-411; Coello Coello (2000).
-# Ts and Th are multiples of 0.0625 inch (1 to 99 multiples): the evaluation rounds them to the nearest multiple.
+# Pressure vessel, x = [Ts, Th, R, L] (inch); Kannan & Kramer (1994), J. Mech. Des. 116, 405-411
+# Ts and Th are rounded to the nearest multiple of 0.0625 inch (1 to 99 multiples)
 def _vessel_design(x):
     x = np.array(x, dtype=float)
     x[:2] = np.clip(np.round(x[:2] / STEP), 1, 99) * STEP
@@ -54,8 +47,7 @@ def _vessel(x):
     return f, g
 
 
-# Tension/compression spring. x = [d, D, N]: wire diameter, mean coil diameter (inch), number of active coils.
-# Arora (1989); Belegundu (1982); Coello Coello (2000).
+# Tension/compression spring, x = [d, D, N]: wire diameter, coil diameter (inch), number of coils; Arora (1989)
 def _spring(x):
     d, D, N = x
     f = (N + 2.0) * D * d * d
@@ -66,8 +58,8 @@ def _spring(x):
     return f, g
 
 
-# Speed reducer. x = [b, m, z, l1, l2, d1, d2]. Golinski (1973); as printed in Gandomi, Yang & Alavi (2013), Engineering
-# with Computers 29, 17-35, with 7.8 <= l2 <= 8.3. The number of teeth z is treated as continuous; the optimum has z = 17.
+# Speed reducer, x = [b, m, z, l1, l2, d1, d2]; Golinski (1973), with 7.8 <= l2 <= 8.3 as in Gandomi et al. (2013)
+# The number of teeth z is treated as a continuous variable
 def _reducer(x):
     b, m, z, l1, l2, d1, d2 = x
     f = (0.7854 * b * m * m * (3.3333 * z * z + 14.9334 * z - 43.0934) - 1.508 * b * (d1 * d1 + d2 * d2)
@@ -86,8 +78,7 @@ def _reducer(x):
     return f, g
 
 
-# Three-bar truss. x = [A1, A2] (cm^2). Ray & Saini (2001); as printed in the HHO paper (Heidari et al. 2019):
-# l = 100 cm, P = 2 kN/cm^2, sigma = 2 kN/cm^2.
+# Three-bar truss, x = [A1, A2] (cm^2); Ray & Saini (2001); l = 100 cm, P = 2 kN/cm^2, sigma = 2 kN/cm^2
 def _truss(x):
     a1, a2 = x
     P = S = 2.0
@@ -97,17 +88,13 @@ def _truss(x):
     return f, g
 
 
-# Cantilever beam of five hollow square blocks. x = [x1, ..., x5]. Chickermane & Gea (1996); as printed in Gandomi,
-# Yang & Alavi (2013): f = 0.0624 * sum(x).
+# Cantilever beam of five hollow square blocks, x = [x1, ..., x5]; Chickermane & Gea (1996)
 def _cantilever(x):
     f = 0.0624 * float(np.sum(x))
     c = np.array([61.0, 37.0, 19.0, 7.0, 1.0])
     g = [float(np.sum(c / np.asarray(x, dtype=float) ** 3)) - 1.0]
     return f, g
 
-
-_c = np.array([61.0, 37.0, 19.0, 7.0, 1.0]) ** 0.25
-_CANT_X = list(_c * np.sum(_c) ** (1.0 / 3.0))       # exact optimum: x_i = c_i^(1/4) (sum_j c_j^(1/4))^(1/3)
 
 PROBLEMS = {
     'welded_beam': dict(fn=_welded, lb=[0.1, 0.1, 0.1, 0.1], ub=[2.0, 10.0, 10.0, 2.0], U=1e2),
@@ -118,19 +105,8 @@ PROBLEMS = {
     'three_bar_truss': dict(fn=_truss, lb=[0.0, 0.0], ub=[1.0, 1.0], U=1e3),
     'cantilever_beam': dict(fn=_cantilever, lb=[0.01] * 5, ub=[100.0] * 5, U=1e2),
 }
-# Best-known designs and costs, with the digits printed in the literature.
-BEST = {
-    'welded_beam': dict(x=[0.205730, 3.470489, 9.036624, 0.205730], f=1.724852,
-                        src="e.g. Mezura-Montes & Coello Coello (2008); Akay & Karaboga (2012)"),
-    'pressure_vessel': dict(x=[0.8125, 0.4375, 42.098446, 176.636596], f=6059.714335,
-                            src="e.g. He & Wang (2007); Mezura-Montes & Coello Coello (2008)"),
-    'spring': dict(x=[0.051689, 0.356718, 11.288966], f=0.012665,
-                   src="e.g. He & Wang (2007); Mezura-Montes & Coello Coello (2008)"),
-    'speed_reducer': dict(x=[3.5, 0.7, 17.0, 7.3, 7.8, 3.350215, 5.286683], f=2996.348165,
-                          src="e.g. Mezura-Montes & Coello Coello (2005), version with 7.8 <= l2 <= 8.3"),
-    'three_bar_truss': dict(x=[0.788675, 0.408248], f=263.895843, src="e.g. Ray & Liew (2003); Gandomi, Yang & Alavi (2013)"),
-    'cantilever_beam': dict(x=_CANT_X, f=1.339956, src="exact optimum of the formulation (closed form)"),
-}
+BEST = {'welded_beam': 1.724852, 'pressure_vessel': 6059.714335, 'spring': 0.012665,     # best-known costs
+        'speed_reducer': 2996.348165, 'three_bar_truss': 263.895843, 'cantilever_beam': 1.339956}
 NAMES = list(PROBLEMS)
 
 
@@ -146,14 +122,13 @@ def _detail(p, x):
         if vb == 0.0 and np.all(g <= 0.0) and np.isfinite(f):
             return float(f), float(f), g, xe, True
         v = float(np.sum(np.maximum(g, 0.0))) + vb
-    if not (v < VMAX): v = VMAX                       # NaN or inf (division by zero) -> the cap
+    if not (v < VMAX): v = VMAX                       # NaN or inf: use the upper limit
     return p["U"] + v, float(f), g, xe, False
 
 
 def get_engineering_details(name):
-    """lb, ub, dim, fobj, details, best_known of one of the six problems (see the top of this file)."""
     if name not in PROBLEMS:
         raise ValueError("name must be one of " + ", ".join(NAMES))
     p = PROBLEMS[name]
     lb, ub = np.array(p["lb"], dtype=float), np.array(p["ub"], dtype=float)
-    return lb, ub, len(lb), (lambda x: _detail(p, x)[0]), (lambda x: _detail(p, x)), BEST[name]["f"]
+    return lb, ub, len(lb), (lambda x: _detail(p, x)[0]), (lambda x: _detail(p, x)), BEST[name]

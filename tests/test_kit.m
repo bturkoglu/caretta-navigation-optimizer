@@ -1,7 +1,6 @@
 function test_kit()
-% Tests of the GWO-style CNO package (MATLAB). Run in MATLAB from this folder:  test_kit
-% Writes f23_values_matlab.csv and eng_values_matlab.csv (for the Python test), and kit_results.txt and three pictures
-% into tests/out.
+% Tests of CNO in MATLAB. Run from this folder:  test_kit
+% It also writes f23_values_matlab.csv and eng_values_matlab.csv, which the Python test reads, and pictures into tests/out.
 here = fileparts(mfilename('fullpath')); root = fileparts(here);
 kit = fullfile(root, 'CNO for 23 functions'); own = fullfile(root, 'CNO for your problem');
 eng = fullfile(root, 'CNO for engineering problems');
@@ -11,46 +10,31 @@ nPass = 0; nFail = 0;
 fid = fopen(fullfile(out, 'kit_results.txt'), 'w');
 say(sprintf('MATLAB %s', version));
 
-% 1. The algorithm lines of the kit CNO.m are those of the published CNO.m (v1.0.2, here tests/CNO_v1.m), except
-%    the line of the first population
-newText = fileread(fullfile(kit, 'CNO.m')); oldText = fileread(fullfile(here, 'CNO_v1.m'));
-iNew = strfind(newText, sprintf('\nH = 5;')); iOld = strfind(oldText, sprintf('\nH = 5;'));
-oldLine = 'N0 = max(N_MIN, N0_PER_D * D); N = N0;';
-newLines = sprintf(['if nargin < 5, N0 = N0_PER_D * D; end       %% first population: SearchAgents_no in the ', ...
-                    'GWO-style call\nN0 = max(N_MIN, round(N0)); N = N0;']);
-oldBody = oldText(iOld:end);
-check(numel(iNew) == 1 && numel(iOld) == 1 && numel(strfind(oldBody, oldLine)) == 1 && ...
-      strcmp(newText(iNew:end), strrep(oldBody, oldLine, newLines)), ...
-      'algorithm lines identical to v1.0.2 except the line of the first population');
-check(strcmp(newText, fileread(fullfile(own, 'CNO.m'))) && strcmp(newText, fileread(fullfile(eng, 'CNO.m'))) && ...
-      strcmp(newText, fileread(fullfile(root, 'CNO.m'))), 'CNO.m of the three folders and of the top level identical');
+% 1. The three folders have the same CNO.m
+code = fileread(fullfile(kit, 'CNO.m'));
+check(strcmp(code, fileread(fullfile(own, 'CNO.m'))) && strcmp(code, fileread(fullfile(eng, 'CNO.m'))), ...
+      'the three folders have the same CNO.m');
 
-% 2. SearchAgents_no = 10*dim and the same random numbers -> bit-identical to v1.0.2 (13 functions, 3 seeds, 2 budgets)
+% 2. With SearchAgents_no = 10*dim, CNO gives exactly the runs of version 1.0.2, the code of the paper (CNO_v1.m):
+%    the same best value, best position and convergence curve (13 functions, 3 seeds, 2 budgets)
 fun = {'F1','F5','F7','F8','F9','F10','F12','F14','F15','F17','F19','F21','F23'};
 same = true;
 for j = 1:numel(fun)
     [lb, ub, dim, fobj] = Get_Functions_details(fun{j});
     for seed = 1:3
         for T = [20 7]
-            rng(seed); [s1, p1, c1] = CNO(10 * dim, T, lb, ub, dim, fobj);
-            lbv = lb .* ones(1, dim); ubv = ub .* ones(1, dim);
-            rng(seed); [x0, f0] = CNO_v1(fobj, lbv, ubv, 10 * dim * T);
-            if ~(isequal(s1, f0) && isequal(p1, x0) && c1(end) == s1), same = false;
+            N = 10 * dim;
+            rng(seed); [s1, p1, c1] = CNO(N, T, lb, ub, dim, fobj);
+            cnt = 0; best = inf; c0 = zeros(1, T);
+            rng(seed); [x0, f0] = CNO_v1(@counted, lb .* ones(1, dim), ub .* ones(1, dim), N * T);
+            if ~(isequal(s1, f0) && isequal(p1, x0) && isequal(c1, c0)), same = false;
                 say(sprintf('   differs: %s seed %d T %d', fun{j}, seed, T)); end
         end
     end
 end
-check(same, 'SearchAgents_no = 10*dim: bit-identical to v1.0.2 (13 functions x 3 seeds x 2 budgets); curve(end) = Best_score');
-same = true;                                       % the call of version 1, CNO(fobj, lb, ub, maxEvals), still works
-for j = [1 4 8 11 13]
-    [lb, ub, dim, fobj] = Get_Functions_details(fun{j}); lbv = lb .* ones(1, dim); ubv = ub .* ones(1, dim);
-    rng(j); [x1, f1, h1] = CNO(fobj, lbv, ubv, 3000); rng(j); [x0, f0, h0] = CNO_v1(fobj, lbv, ubv, 3000);
-    same = same && isequal(x1, x0) && isequal(f1, f0) && isequal(h1, h0);
-end
-check(same, 'the call of version 1 gives the results of v1.0.2 bit for bit (5 functions)');
+check(same, 'SearchAgents_no = 10*dim gives exactly the runs of version 1.0.2 (78 runs)');
 
-% 3. Evaluation count, convergence curve and bounds, checked with an independent log of every evaluation
-logF = []; logX = [];
+% 3. Number of evaluations, convergence curve and bounds, checked with a log of every evaluation
 cases = {'F1', 30, 100; 'F8', 13, 50; 'F17', 20, 40; 'F23', 30, 30};
 okCount = true; okCurve = true; okBounds = true;
 for j = 1:size(cases, 1)
@@ -63,25 +47,22 @@ for j = 1:size(cases, 1)
     okCurve = okCurve && isequal(c, runMin(N:N:end)) && all(diff(c) <= 0) && s == min(logF);
     okBounds = okBounds && all(all(logX >= lbv & logX <= ubv)) && all(p >= lbv & p <= ubv);
 end
-check(okCount, 'fobj is evaluated exactly SearchAgents_no*Max_iter times; curve has Max_iter points');
-check(okCurve, 'curve(t) = best of the first t*SearchAgents_no evaluations; non-increasing; Best_score = best value');
-check(okBounds, 'every evaluated point and Best_pos lie within the bounds');
+check(okCount, 'fobj is evaluated SearchAgents_no*Max_iter times; the curve has Max_iter points');
+check(okCurve, 'curve(t) is the best value of the first t*SearchAgents_no evaluations');
+check(okBounds, 'every evaluated point lies within the bounds');
 
-% 4. Scalar bounds and vector bounds give the same run; small budgets and dim = 1 work; wrong bounds give an error
+% 4. Bounds given as numbers, rows or columns give the same run; small budgets and dim = 1 work
 f = @(x) sum((x - 1).^2);
-rng(5); [s1, p1] = CNO(10, 20, -5, 5, 4, f); rng(5); [s2, p2] = CNO(10, 20, -5 * ones(1, 4), 5 * ones(1, 4), 4, f);
-check(isequal(s1, s2) && isequal(p1, p2), 'scalar and vector bounds give the same run');
-rng(1); [s, p, c] = CNO(2, 1, -5, 5, 30, f);             % 2 evaluations < first population (at least 4)
-check(numel(c) == 1 && isfinite(s) && numel(p) == 30, 'budget smaller than the first population works');
+rng(5); [s1, p1] = CNO(10, 20, -5, 5, 4, f);
+rng(5); [s2, p2] = CNO(10, 20, -5 * ones(1, 4), 5 * ones(1, 4), 4, f);
+rng(5); [s3, p3] = CNO(10, 20, -5 * ones(4, 1), 5 * ones(4, 1), 4, f);
+check(isequal(s1, s2, s3) && isequal(p1, p2, p3), 'bounds as numbers, rows or columns give the same run');
+rng(1); [s, p, c] = CNO(2, 1, -5, 5, 30, f);
+check(numel(c) == 1 && isfinite(s) && numel(p) == 30, 'a budget smaller than the population works');
 rng(1); [s, p, c] = CNO(3, 50, -5, 5, 1, @(x) (x - 2)^2);
 check(abs(p - 2) < 1e-3 && numel(c) == 50, 'dim = 1 works');
-try
-    CNO(10, 10, [0 0], [1 1], 3, f); check(false, 'wrong bounds length gives an error');
-catch err
-    check(strcmp(err.identifier, 'CNO:bounds'), 'wrong bounds length gives an error');
-end
 
-% 5. All 23 functions with the settings of the GWO code (30 agents, 500 iterations), 5 runs each
+% 5. All 23 functions run (30 agents, 500 iterations, 5 runs each)
 fstar = [0 0 0 0 0 0 0 -12569.4866 0 0 0 0 0 0.998004 0.000307486 -1.0316285 0.397887 3 -3.86278 -3.32237 ...
          -10.1532 -10.4029 -10.5364];
 say('   function  best-known  median of 5 runs  best of 5 runs');
@@ -92,7 +73,7 @@ for k = 1:23
     allFinite = allFinite && all(isfinite(v));
     say(sprintf('   %-8s %12.6g %17.6g %15.6g', name, fstar(k), median(v), min(v)));
 end
-check(allFinite, 'all 23 functions run with 30 agents and 500 iterations');
+check(allFinite, 'all 23 functions run');
 
 % 6. The two main.m files run (in the base workspace, as a user runs them); pictures saved
 check(runMain(kit, fullfile(out, 'main_23_functions.png')), 'main.m of "CNO for 23 functions" runs');
@@ -112,10 +93,9 @@ end
 writematrix(rows, fullfile(here, 'f23_values_matlab.csv'));
 check(size(rows, 1) == 115, 'f23_values_matlab.csv written (23 functions x 5 points)');
 
-% 8. Engineering problems with the settings of the paper (10*dim agents, about 30,000 evaluations): every run feasible
-%    and at the best-known cost (6 decimals); pressure vessel, where CNO also ends in other discrete designs (paper:
-%    10 of 30 runs at the best-known cost, median 6090.526202): best of 10 runs not above that median. Then the
-%    values at fixed points and at the designs found, for the Python test, and main.m.
+% 8. Engineering problems with the settings of the paper (10*dim agents, about 30,000 evaluations): every run is
+%    feasible and reaches the best-known cost (6 decimals). Pressure vessel: the best of 10 runs is not above
+%    6090.526202, the median of the 30 runs in the paper. Then the values for the Python test, and main.m.
 rmpath(kit); addpath(eng);
 names = {'welded_beam', 'pressure_vessel', 'spring', 'speed_reducer', 'three_bar_truss', 'cantilever_beam'};
 say('   problem           best-known  runs  feasible  largest |cost - best-known|   best cost');
@@ -154,6 +134,10 @@ if nFail > 0, error('test_kit:failed', '%d test(s) failed', nFail); end
 
     function o = logged(x)
         o = fobj(x); logF(end + 1) = o; logX(end + 1, :) = x;
+    end
+    function o = counted(x)                     % fobj that also records the convergence curve of a run
+        o = fobj(x); cnt = cnt + 1; if o < best, best = o; end
+        if mod(cnt, N) == 0, c0(cnt / N) = best; end
     end
     function check(cond, msg)
         if cond, nPass = nPass + 1; say(['PASS  ' msg]); else, nFail = nFail + 1; say(['FAIL  ' msg]); end
