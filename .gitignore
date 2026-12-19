@@ -2,3 +2,6 @@ __pycache__/
 *.asv
 .DS_Store
 tests/out/
+cec2017_data/
+cec2022_data/
+CNO_CEC20*_D*.csv

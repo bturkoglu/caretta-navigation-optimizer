@@ -22,9 +22,10 @@ and Python.
 | `CNO for 23 functions` | Runs CNO on one of the 23 classical test functions F1 to F23 and draws the function and the convergence curve. |
 | `CNO for your problem` | Runs CNO on the function in `ObjectiveFunction.m`. Replace it with your own function. |
 | `CNO for engineering problems` | Runs CNO on one of six engineering design problems with constraints. |
+| `CNO for CEC2017 and CEC2022` | Runs CNO on one function of the CEC 2017 or CEC 2022 test suite; `main_all.m` runs all functions and writes a table of the errors. |
 
-**Python** (needs NumPy and Matplotlib): in the folder `Python`, run `python main.py`, `python your_problem.py` or
-`python engineering.py`.
+**Python** (needs NumPy and Matplotlib): in the folder `Python`, run `python main.py`, `python your_problem.py`,
+`python engineering.py`, `python cec.py` or `python cec_all.py`.
 
 **In the browser:** the **Open in MATLAB Online** button above opens `CNO for 23 functions/main.m` in MATLAB Online,
 without installing MATLAB. A free MathWorks account is enough.
@@ -76,6 +77,20 @@ cost, the constraint values and whether a design is feasible, and `best_known`, 
 breaks a constraint always scores worse than one that meets them all (Deb's rule). With the settings of the paper
 (`10*dim` agents, about 30,000 evaluations), every run ends with a feasible design.
 
+## CEC 2017 and CEC 2022
+
+`CNO for CEC2017 and CEC2022` (and `cec.py`, `cec_all.py`) runs CNO on the two test suites with the number of
+evaluations they set: 10,000·`dim` on CEC 2017 (`dim` = 10, 30, 50 or 100) and 200,000 or 1,000,000 on CEC 2022
+(`dim` = 10 or 20). `Get_CEC_details('CEC2017',5,10)` returns `lb`, `ub`, `fobj`, the optimum value `f_opt` and the
+number of evaluations `max_FEs`. `main_all.m` runs every function several times (the CEC rules ask for 51 runs on
+CEC 2017 and 30 on CEC 2022) and writes the mean, standard deviation, best, median and worst error of each function to
+a CSV file; as in the CEC rules, an error below 10⁻⁸ counts as 0.
+
+The functions are a MATLAB and Python version of the organisers' C code, so no compiler is needed. At about 31,000 test
+points their values agree with that code to at least 10 significant digits. The data files of the suites (shift
+vectors, rotation matrices and permutations) are not part of this package: the first run downloads them from the
+organisers' GitHub repositories (3.7 MB for CEC 2017, 0.5 MB for CEC 2022).
+
 ## Results
 
 In the paper, CNO is compared with 24 algorithms on 727 problems from thirteen benchmark suites (CEC 2005 to 2022,
@@ -85,8 +100,9 @@ rank higher, and CNO ranks ahead of all 21 well-known and recent metaheuristics 
 ## Tests
 
 `tests/test_kit.m` (MATLAB) and `tests/test_cno.py` (Python) check that CNO gives exactly the runs of version 1.0.2,
-the code used in the paper, that the MATLAB and Python versions of the test problems give the same values, and that
-the demos run. Run `test_kit` in MATLAB first: it writes the values that the Python test reads.
+the code used in the paper, that the MATLAB and Python versions of the test problems give the same values, that every
+CEC function takes its optimum value at its optimum, and that the demos run. Run `test_kit` in MATLAB first: it writes
+the values that the Python test reads.
 
 ## Citation
 
@@ -108,11 +124,14 @@ from the GWO code of S. Mirjalili, under the BSD license in `license_Mirjalili.t
 
 - `CNO for 23 functions`：在 23 个经典测试函数 F1–F23 上运行 CNO，画出函数图像和收敛曲线；
 - `CNO for your problem`：把 `ObjectiveFunction.m` 换成你自己的目标函数；
-- `CNO for engineering problems`：六个带约束的工程设计问题。
+- `CNO for engineering problems`：六个带约束的工程设计问题；
+- `CNO for CEC2017 and CEC2022`：按测试集规定的评价次数，在 CEC 2017 或 CEC 2022 的一个函数上运行 CNO；`main_all.m`
+  在全部函数上各运行多次，并把误差的均值、标准差、最好值、中位数和最差值写入 CSV 文件。首次运行时会从组织者的 GitHub
+  仓库下载测试集的数据文件。
 
-Python 版本在 `Python` 文件夹中（需要 NumPy 和 Matplotlib）：运行 `python main.py`、`python your_problem.py` 或
-`python engineering.py`。点击页面顶部的 **Open in MATLAB Online** 按钮，无需安装 MATLAB 即可在浏览器中打开
-`CNO for 23 functions/main.m`（免费的 MathWorks 账户即可）。
+Python 版本在 `Python` 文件夹中（需要 NumPy 和 Matplotlib）：运行 `python main.py`、`python your_problem.py`、
+`python engineering.py`、`python cec.py` 或 `python cec_all.py`。点击页面顶部的 **Open in MATLAB Online** 按钮，无需安装
+MATLAB 即可在浏览器中打开 `CNO for 23 functions/main.m`（免费的 MathWorks 账户即可）。
 
 **调用方式：**
 

@@ -1,5 +1,5 @@
 %___________________________________________________________________________%
-%  Caretta Navigation Optimizer (CNO) source codes version 2.1.0            %
+%  Caretta Navigation Optimizer (CNO) source codes version 2.2.0            %
 %                                                                           %
 %  Developed in MATLAB R2026b                                               %
 %                                                                           %

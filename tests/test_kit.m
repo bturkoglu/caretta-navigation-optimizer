@@ -1,19 +1,20 @@
 function test_kit()
 % Tests of CNO in MATLAB. Run from this folder:  test_kit
-% It also writes f23_values_matlab.csv and eng_values_matlab.csv, which the Python test reads, and pictures into tests/out.
+% It also writes f23_values_matlab.csv, eng_values_matlab.csv and cec_values_matlab.csv, which the Python test reads,
+% and pictures into tests/out.
 here = fileparts(mfilename('fullpath')); root = fileparts(here);
 kit = fullfile(root, 'CNO for 23 functions'); own = fullfile(root, 'CNO for your problem');
-eng = fullfile(root, 'CNO for engineering problems');
+eng = fullfile(root, 'CNO for engineering problems'); cec = fullfile(root, 'CNO for CEC2017 and CEC2022');
 out = fullfile(here, 'out'); if ~exist(out, 'dir'), mkdir(out); end
 addpath(here); addpath(kit);
 nPass = 0; nFail = 0;
 fid = fopen(fullfile(out, 'kit_results.txt'), 'w');
 say(sprintf('MATLAB %s', version));
 
-% 1. The three folders have the same CNO.m
+% 1. The four folders have the same CNO.m
 code = fileread(fullfile(kit, 'CNO.m'));
-check(strcmp(code, fileread(fullfile(own, 'CNO.m'))) && strcmp(code, fileread(fullfile(eng, 'CNO.m'))), ...
-      'the three folders have the same CNO.m');
+check(strcmp(code, fileread(fullfile(own, 'CNO.m'))) && strcmp(code, fileread(fullfile(eng, 'CNO.m'))) && ...
+      strcmp(code, fileread(fullfile(cec, 'CNO.m'))), 'the four folders have the same CNO.m');
 
 % 2. With SearchAgents_no = 10*dim, CNO gives exactly the runs of version 1.0.2, the code of the paper (CNO_v1.m):
 %    the same best value, best position and convergence curve (13 functions, 3 seeds, 2 budgets)
@@ -128,6 +129,42 @@ check(nRows == 6 * 402 + 35, 'eng_values_matlab.csv written (6 problems x 402 po
 check(runMain(eng, fullfile(out, 'main_engineering.png')), 'main.m of "CNO for engineering problems" runs');
 rmpath(eng); addpath(kit);
 
+% 9. CEC 2017 and CEC 2022 (the first call downloads the data files): every function takes its optimum value at its
+%    optimum, the first shift vector (F9 of CEC 2017: where M*(x-o) = 1), for every dim; values at fixed random points
+%    for the Python test; main.m runs
+rmpath(kit); addpath(cec);
+suites = {'CEC2017', [1 3:30], [10 30 50 100]; 'CEC2022', 1:12, [10 20]};
+worst = 0; rows = [];
+for s = 1:2
+    for D = suites{s, 3}
+        for F = suites{s, 2}
+            [~, ~, fobj, f_opt] = Get_CEC_details(suites{s, 1}, F, D);
+            folder = fullfile(cec, [lower(suites{s, 1}) '_data']);
+            o = numbersOf(fullfile(folder, sprintf('shift_data_%d.txt', F)), true); o = o(1:D);
+            if s == 1 && F == 9
+                v = numbersOf(fullfile(folder, sprintf('M_9_D%d.txt', D)), false);
+                o = o + reshape(v(1:D * D), D, D)' \ ones(D, 1);
+            end
+            worst = max(worst, abs(fobj(o) - f_opt));
+            if D <= 20
+                rng(3000 + 100 * s + F);
+                for r = 1:3
+                    x = -100 + 200 * rand(1, D);
+                    rows(end + 1, :) = [2017 + 5 * (s - 1), F, D, fobj(x), x, nan(1, 20 - D)]; %#ok<AGROW>
+                end
+            end
+        end
+    end
+end
+say(sprintf('   largest |f(optimum) - optimum value| over the 140 CEC functions and dims: %.2e', worst));
+check(worst <= 1e-8, 'every CEC function takes its optimum value at its optimum (29 + 12 functions, all dims)');
+fc = fopen(fullfile(here, 'cec_values_matlab.csv'), 'w');
+for i = 1:size(rows, 1), fprintf(fc, [repmat('%.17g,', 1, size(rows, 2) - 1) '%.17g\n'], rows(i, :)); end
+fclose(fc);
+check(size(rows, 1) == 3 * (29 + 12 * 2), 'cec_values_matlab.csv written (3 points per function, dim 10 and 20)');
+check(runMain(cec, fullfile(out, 'main_cec.png')), 'main.m of "CNO for CEC2017 and CEC2022" runs');
+rmpath(cec); addpath(kit);
+
 say(sprintf('passed %d, failed %d', nPass, nFail));
 fclose(fid);
 if nFail > 0, error('test_kit:failed', '%d test(s) failed', nFail); end
@@ -145,6 +182,12 @@ if nFail > 0, error('test_kit:failed', '%d test(s) failed', nFail); end
     function say(msg)
         fprintf('%s\n', msg); fprintf(fid, '%s\n', msg);
     end
+end
+
+function v = numbersOf(file, firstLineOnly)
+fid = fopen(file, 'r');
+if firstLineOnly, v = sscanf(fgetl(fid), '%f'); else, v = fscanf(fid, '%f'); end
+fclose(fid);
 end
 
 function ok = runMain(folder, png)

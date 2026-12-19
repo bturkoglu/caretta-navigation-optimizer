@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "Caretta Navigation Optimizer (CNO)"
-version: 2.1.0
-date-released: 2026-12-18
+version: 2.2.0
+date-released: 2026-12-19
 doi: 10.5281/zenodo.25089220
 license: MIT
 abstract: >-

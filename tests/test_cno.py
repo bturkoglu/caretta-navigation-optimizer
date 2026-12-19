@@ -1,5 +1,6 @@
 """Tests of CNO in Python. Run:  python tests/test_cno.py   (or pytest)
-The comparisons with MATLAB read f23_values_matlab.csv and eng_values_matlab.csv, which test_kit.m writes."""
+The comparisons with MATLAB read f23_values_matlab.csv, eng_values_matlab.csv and cec_values_matlab.csv, which test_kit.m
+writes."""
 import math, os, subprocess, sys
 import numpy as np
 
@@ -9,6 +10,7 @@ from cno import CNO
 import cno_v1                          # cno.py of version 1.0.2, the code of the paper
 from functions_details import get_functions_details
 from engineering_details import get_engineering_details, NAMES
+from cec_details import get_cec_details, _load
 
 
 def vec(b, dim): return np.full(dim, b, dtype=float) if np.ndim(b) == 0 else np.asarray(b, dtype=float)
@@ -105,16 +107,40 @@ def test_engineering_cno():
             assert max(abs(v - best) for v in costs) <= 1e-6, (name, costs)
 
 
+def test_cec_optimum():
+    """Every CEC function takes its optimum value at its optimum, the first shift vector (F9 of CEC 2017: where
+    M (x - o) = 1), for every dim. The first call downloads the data files."""
+    for suite, funcs, dims in (('CEC2017', [1] + list(range(3, 31)), (10, 30, 50, 100)),
+                               ('CEC2022', list(range(1, 13)), (10, 20))):
+        for D in dims:
+            for F in funcs:
+                lb, ub, f, f_opt, max_FEs = get_cec_details(suite, F, D)
+                o, M, S = _load(suite, F, D)
+                x = o[0] if o.ndim == 2 else o
+                if suite == 'CEC2017' and F == 9:
+                    x = x + np.linalg.solve(M[0], np.ones(D))
+                assert abs(f(x) - f_opt) <= 1e-8, (suite, F, D, f(x) - f_opt)
+
+
+def test_cec_match_matlab():
+    rows = np.loadtxt(os.path.join(HERE, 'cec_values_matlab.csv'), delimiter=',')
+    for row in rows:
+        suite, F, D = f'CEC{int(row[0])}', int(row[1]), int(row[2])
+        lb, ub, f, f_opt, max_FEs = get_cec_details(suite, F, D)
+        x = row[4:4 + D]
+        assert abs(f(x) - row[3]) / max(1.0, abs(row[3])) < 1e-12, (suite, F, D, f(x), row[3])
+
+
 def test_examples_run():
     env = dict(os.environ, MPLBACKEND='Agg')
-    for script in ('main.py', 'your_problem.py', 'engineering.py'):
+    for script in ('main.py', 'your_problem.py', 'engineering.py', 'cec.py'):
         r = subprocess.run([sys.executable, script], cwd=PY, env=env, capture_output=True, text=True, timeout=600)
         assert r.returncode == 0 and 'found by CNO is' in r.stdout, (script, r.stderr[-500:])
 
 
 if __name__ == '__main__':
     tests = [test_same_runs_as_v1, test_count_curve_bounds, test_bounds_and_small_budgets, test_functions_match_matlab,
-             test_engineering_match_matlab, test_engineering_cno, test_examples_run]
+             test_engineering_match_matlab, test_engineering_cno, test_cec_optimum, test_cec_match_matlab, test_examples_run]
     failed = 0
     for t in tests:
         try:
